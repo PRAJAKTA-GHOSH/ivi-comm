@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IVI System Architecture</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root {
+    --bg: #060c1a;
+    --panel: #0a1628;
+    --border: #1a3050;
+    --glow-blue: #00d4ff;
+    --glow-cyan: #00ffcc;
+    --glow-amber: #ffb800;
+    --glow-red: #ff4060;
+    --glow-purple: #a855f7;
+    --glow-green: #22ff88;
+    --text: #c8dff0;
+    --text-dim: #5a7a9a;
+    --font-mono: 'Share Tech Mono', monospace;
+    --font-ui: 'Exo 2', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    min-height: 100vh;
+    overflow-x: auto;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .page {
+    position: relative;
+    z-index: 1;
+    padding: 30px 20px 50px;
+    min-width: 1400px;
+  }
+
+  /* ── Header ── */
+  .header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+
+  .header .badge {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--glow-cyan);
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    border: 1px solid rgba(0,255,204,0.3);
+    padding: 4px 16px;
+    border-radius: 2px;
+    margin-bottom: 12px;
+  }
+
+  .header h1 {
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+    color: #fff;
+    text-shadow: 0 0 40px rgba(0,212,255,0.4);
+  }
+
+  .header h1 span { color: var(--glow-blue); }
+
+  .header p {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    letter-spacing: 1px;
+  }
+
+  /* ── Download Button ── */
+  .download-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+    padding: 10px 28px;
+    background: transparent;
+    border: 1px solid var(--glow-blue);
+    color: var(--glow-blue);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .download-btn:hover {
+    background: rgba(0,212,255,0.1);
+    box-shadow: 0 0 20px rgba(0,212,255,0.3);
+  }
+
+  /* ── Diagram canvas ── */
+  #diagram {
+    position: relative;
+    width: 100%;
+  }
+
+  /* ── Tier labels ── */
+  .tier-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    transform: rotate(180deg);
+    position: absolute;
+    left: 0;
+    display: flex;
+    align-items: center;
+  }
+
+  /* ── Row layout ── */
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    margin-bottom: 0;
+    position: relative;
+  }
+
+  /* ── NODE ── */
+  .node {
+    position: relative;
+    border: 1px solid;
+    border-radius: 6px;
+    padding: 10px 14px;
+    min-width: 130px;
+    max-width: 160px;
+    text-align: center;
+    flex-shrink: 0;
+    transition: transform 0.2s, box-shadow 0.2s;
+    cursor: default;
+  }
+  .node:hover {
+    transform: translateY(-2px);
+    z-index: 10;
+  }
+
+  .node .node-icon {
+    font-size: 18px;
+    margin-bottom: 4px;
+  }
+  .node .node-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    line-height: 1.2;
+  }
+  .node .node-sub {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    margin-top: 4px;
+    opacity: 0.7;
+    line-height: 1.4;
+  }
+  .node .node-tag {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 8px;
+    padding: 2px 6px;
+    border-radius: 2px;
+    margin-top: 5px;
+    letter-spacing: 1px;
+  }
+
+  /* color variants */
+  .c-blue   { border-color: #00d4ff44; background: #00d4ff0d; color: #00d4ff; }
+  .c-blue   .node-tag { background: #00d4ff22; color: #00d4ff; }
+  .c-blue:hover { box-shadow: 0 0 20px #00d4ff33; }
+
+  .c-cyan   { border-color: #00ffcc44; background: #00ffcc0d; color: #00ffcc; }
+  .c-cyan   .node-tag { background: #00ffcc22; color: #00ffcc; }
+  .c-cyan:hover { box-shadow: 0 0 20px #00ffcc33; }
+
+  .c-amber  { border-color: #ffb80044; background: #ffb8000d; color: #ffb800; }
+  .c-amber  .node-tag { background: #ffb80022; color: #ffb800; }
+  .c-amber:hover { box-shadow: 0 0 20px #ffb80033; }
+
+  .c-red    { border-color: #ff406044; background: #ff40600d; color: #ff4060; }
+  .c-red    .node-tag { background: #ff406022; color: #ff4060; }
+  .c-red:hover { box-shadow: 0 0 20px #ff406033; }
+
+  .c-purple { border-color: #a855f744; background: #a855f70d; color: #a855f7; }
+  .c-purple .node-tag { background: #a855f722; color: #a855f7; }
+  .c-purple:hover { box-shadow: 0 0 20px #a855f733; }
+
+  .c-green  { border-color: #22ff8844; background: #22ff880d; color: #22ff88; }
+  .c-green  .node-tag { background: #22ff8822; color: #22ff88; }
+  .c-green:hover { box-shadow: 0 0 20px #22ff8833; }
+
+  .c-white  { border-color: #ffffff33; background: #ffffff08; color: #ffffff; }
+  .c-white  .node-tag { background: #ffffff15; color: #ffffff; }
+  .c-white:hover { box-shadow: 0 0 20px #ffffff22; }
+
+  .c-orange { border-color: #ff773344; background: #ff77330d; color: #ff7733; }
+  .c-orange .node-tag { background: #ff773322; color: #ff7733; }
+  .c-orange:hover { box-shadow: 0 0 20px #ff773333; }
+
+  /* ── ARROWS / CONNECTORS ── */
+  .arr {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0 2px;
+    position: relative;
+  }
+
+  .arr-line {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    white-space: nowrap;
+    text-align: center;
+    opacity: 0.6;
+    margin-bottom: 2px;
+    letter-spacing: 0.5px;
+  }
+
+  .arr-glyph {
+    font-size: 16px;
+    opacity: 0.5;
+    line-height: 1;
+  }
+
+  /* double-headed arrow */
+  .arr-h { color: var(--glow-blue); }
+  .arr-r { color: var(--glow-cyan); }
+  .arr-u { color: var(--glow-amber); }
+
+  /* ── SECTION separator ── */
+  .section-sep {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 18px 0 18px;
+    padding: 0 20px;
+  }
+  .section-sep-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border), transparent);
+  }
+  .section-sep-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+    white-space: nowrap;
+  }
+
+  /* ── CLUSTER box ── */
+  .cluster {
+    border: 1px dashed;
+    border-radius: 10px;
+    padding: 14px 16px 12px;
+    position: relative;
+  }
+  .cluster-label {
+    position: absolute;
+    top: -9px;
+    left: 14px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    padding: 0 8px;
+    background: var(--bg);
+  }
+  .cluster-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .cl-blue   { border-color: #00d4ff30; }
+  .cl-blue .cluster-label { color: #00d4ff88; }
+
+  .cl-amber  { border-color: #ffb80030; }
+  .cl-amber .cluster-label { color: #ffb80088; }
+
+  .cl-purple { border-color: #a855f730; }
+  .cl-purple .cluster-label { color: #a855f788; }
+
+  .cl-green  { border-color: #22ff8830; }
+  .cl-green .cluster-label { color: #22ff8888; }
+
+  .cl-red    { border-color: #ff406030; }
+  .cl-red .cluster-label { color: #ff406088; }
+
+  .cl-cyan   { border-color: #00ffcc30; }
+  .cl-cyan .cluster-label { color: #00ffcc88; }
+
+  /* ── Vertical arrows between tiers ── */
+  .v-arrows-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    padding: 4px 0;
+  }
+  .v-arr {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 130px;
+    max-width: 160px;
+    flex-shrink: 0;
+  }
+  .v-arr-spacer { flex-shrink: 0; } /* mirrors arr width */
+  .v-arr-line {
+    font-family: var(--font-mono);
+    font-size: 8px;
+    color: var(--text-dim);
+    letter-spacing: 0.5px;
+    margin-bottom: 1px;
+  }
+  .v-arr-glyph {
+    font-size: 18px;
+    line-height: 1;
+  }
+
+  /* ── Legend ── */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: center;
+    margin-top: 32px;
+    padding: 16px 24px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: rgba(10,22,40,0.8);
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    border: 1px solid;
+  }
+
+  /* ── Interface annotation tooltip ── */
+  .node[data-info]:hover::after {
+    content: attr(data-info);
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0d1f35;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    padding: 6px 10px;
+    border-radius: 4px;
+    white-space: pre-line;
+    line-height: 1.6;
+    z-index: 100;
+    min-width: 160px;
+    pointer-events: none;
+    text-align: left;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  }
+
+  /* ── annotations ── */
+  .ann {
+    position: absolute;
+    font-family: var(--font-mono);
+    font-size: 8px;
+    color: var(--text-dim);
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* wide node */
+  .node-wide { min-width: 180px; max-width: 200px; }
+  .node-sm   { min-width: 100px; max-width: 120px; }
+
+  .spacer-arr { width: 32px; flex-shrink: 0; }
+  .spacer-arr-sm { width: 20px; flex-shrink: 0; }
+
+  /* ── pulse animation on central SoC ── */
+  @keyframes pulse-border {
+    0%, 100% { box-shadow: 0 0 6px #00d4ff44; }
+    50%       { box-shadow: 0 0 22px #00d4ff88, 0 0 40px #00d4ff22; }
+  }
+  .pulse { animation: pulse-border 2.4s ease-in-out infinite; }
+
+  @keyframes scan {
+    0%   { background-position: 0 0; }
+    100% { background-position: 0 100%; }
+  }
+
+  /* horizontal connector line style */
+  .hline {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    width: 36px;
+    flex-shrink: 0;
+  }
+  .hline-lbl {
+    font-family: var(--font-mono);
+    font-size: 8px;
+    color: var(--text-dim);
+    white-space: nowrap;
+    margin-bottom: 1px;
+  }
+  .hline-glyph {
+    width: 36px;
+    height: 1px;
+    background: var(--border);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .hline-glyph::after {
+    content: '▶';
+    font-size: 8px;
+    color: var(--text-dim);
+    position: absolute;
+    right: -4px;
+  }
+  .hline-glyph.bi::before {
+    content: '◀';
+    font-size: 8px;
+    color: var(--text-dim);
+    position: absolute;
+    left: -4px;
+  }
+
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="badge">// Rev 2.4 · Automotive IVI Architecture</div>
+    <h1>In-Vehicle <span>Infotainment</span> System Architecture</h1>
+    <p>Conceptual architecture · Component interfaces · Data flow annotation · Projection integration</p>
+    <button class="download-btn" onclick="downloadImage()">
+      ⬇ Export Diagram
+    </button>
+  </div>
+
+  <!-- DIAGRAM -->
+  <div id="diagram">
+
+    <!-- ═══════════════════════════════════════════════════════════
+         TIER 1 — PHYSICAL / VEHICLE INPUTS
+    ════════════════════════════════════════════════════════════════ -->
+    <div class="section-sep">
+      <div class="section-sep-line"></div>
+      <div class="section-sep-label">[ TIER 1 — VEHICLE INPUT LAYER ]</div>
+      <div class="section-sep-line"></div>
+    </div>
+
+    <div class="row">
+      <!-- Vehicle CAN cluster -->
+      <div class="cluster cl-red" style="margin-right:20px;">
+        <div class="cluster-label">VEHICLE BUS</div>
+        <div class="cluster-row">
+          <div class="node c-red node-sm"
+               data-info="Protocol: CAN FD 2.0B&#10;Speed: 500 kbps / 8 Mbps&#10;ECUs: Engine, Body, ADAS">
+            <div class="node-icon">🚗</div>
+            <div class="node-title">CAN FD Bus</div>
+            <div class="node-sub">Engine / Body ECUs</div>
+            <div class="node-tag">ISO 11898</div>
+          </div>
+
+          <div class="node c-red node-sm"
+               data-info="Protocol: MOST150 / Ethernet AVB&#10;Latency: &lt;1ms&#10;Topology: Ring / Star">
+            <div class="node-icon">🔊</div>
+            <div class="node-title">MOST / AVB</div>
+            <div class="node-sub">Audio Bus Network</div>
+            <div class="node-tag">MOST150</div>
+          </div>
+
+          <div class="node c-red node-sm"
+               data-info="Protocol: LIN Bus&#10;Speed: 19.2 kbps&#10;Devices: Switches, sensors">
+            <div class="node-icon">🎛️</div>
+            <div class="node-title">LIN Bus</div>
+            <div class="node-sub">Steering / Controls</div>
+            <div class="node-tag">ISO 9141</div>
+          </div>
+
+          <div class="node c-orange node-sm"
+               data-info="Protocol: 100BASE-T1 / 1000BASE-T1&#10;Bandwidth: 1 Gbps&#10;Use: Camera, Lidar, OTA">
+            <div class="node-icon">🌐</div>
+            <div class="node-title">Automotive ETH</div>
+            <div class="node-sub">ADAS / OTA / Camera</div>
+            <div class="node-tag">IEEE 802.3bw</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- GPS + Sensors cluster -->
+      <div class="cluster cl-amber">
+        <div class="cluster-label">SENSORS</div>
+        <div class="cluster-row">
+          <div class="node c-amber node-sm"
+               data-info="Interface: UART / SPI&#10;Protocol: NMEA 0183 / UBX&#10;Accuracy: &lt;2.5m CEP">
+            <div class="node-icon">📡</div>
+            <div class="node-title">GNSS Module</div>
+            <div class="node-sub">GPS/GLONASS/Galileo</div>
+            <div class="node-tag">UART @ 9600</div>
+          </div>
+
+          <div class="node c-amber node-sm"
+               data-info="Interface: CAN / SPI&#10;Dead-reckoning support&#10;Update rate: 100Hz">
+            <div class="node-icon">⚖️</div>
+            <div class="node-title">IMU</div>
+            <div class="node-sub">Gyro + Accelerometer</div>
+            <div class="node-tag">I²C / SPI</div>
+          </div>
+
+          <div class="node c-amber node-sm"
+               data-info="Protocol: CAN&#10;Data: Vehicle speed, odometer&#10;Fusion with GNSS">
+            <div class="node-icon">🔧</div>
+            <div class="node-title">VSS / ODO</div>
+            <div class="node-sub">Speed · Odometer</div>
+            <div class="node-tag">CAN Signal</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Vertical arrows from T1 to T2 -->
+    <div style="display:flex; justify-content:center; gap:60px; padding:8px 0 4px; font-family:var(--font-mono); font-size:8px; color:var(--text-dim);">
+      <div style="display:flex;flex-direction:column;align-items:center">
+        <span>CAN FD / LIN / ETH</span>
+        <span style="font-size:20px; color:#ff4060aa;">↓</span>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center">
+        <span>UART · I²C · CAN Signal</span>
+        <span style="font-size:20px; color:#ffb800aa;">↓</span>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         TIER 2 — CENTRAL SOC / IVI COMPUTE CORE
+    ════════════════════════════════════════════════════════════════ -->
+    <div class="section-sep">
+      <div class="section-sep-line"></div>
+      <div class="section-sep-label">[ TIER 2 — IVI COMPUTE CORE (SoC) ]</div>
+      <div class="section-sep-line"></div>
+    </div>
+
+    <div class="row" style="gap:10px;">
+
+      <!-- MCU Bridge -->
+      <div class="node c-orange node-sm"
+           data-info="Microcontroller bridge&#10;Translates CAN ↔ SoC&#10;Interface: SPI / UART&#10;ISO 26262 ASIL-B">
+        <div class="node-icon">🔌</div>
+        <div class="node-title">MCU Bridge</div>
+        <div class="node-sub">CAN ↔ SoC Gateway</div>
+        <div class="node-tag">ASIL-B</div>
+      </div>
+
+      <div class="hline"><div class="hline-lbl">SPI/UART</div><div class="hline-glyph bi"></div></div>
+
+      <!-- Main SoC -->
+      <div class="cluster cl-blue pulse" style="min-width:520px;">
+        <div class="cluster-label">MAIN APPLICATION SoC  (e.g. Qualcomm SA8295 / Renesas R-Car H3)</div>
+        <div class="cluster-row" style="gap:8px; justify-content:space-between;">
+
+          <div class="node c-blue node-sm"
+               data-info="Multi-core ARM Cortex-A&#10;OS: Android Automotive OS&#10;Handles: App lifecycle, HAL">
+            <div class="node-icon">🧠</div>
+            <div class="node-title">App CPU</div>
+            <div class="node-sub">Cortex-A78 (8×)</div>
+            <div class="node-tag">AAOS</div>
+          </div>
+
+          <div class="node c-purple node-sm"
+               data-info="GPU: Adreno 660&#10;API: OpenGL ES 3.2 / Vulkan&#10;HMI rendering pipeline">
+            <div class="node-icon">🎨</div>
+            <div class="node-title">GPU</div>
+            <div class="node-sub">Adreno 660</div>
+            <div class="node-tag">Vulkan 1.1</div>
+          </div>
+
+          <div class="node c-green node-sm"
+               data-info="DSP: Hexagon / Tensilica&#10;Tasks: Voice wake, NLP&#10;Always-on low power">
+            <div class="node-icon">🎤</div>
+            <div class="node-title">AI / DSP Core</div>
+            <div class="node-sub">Voice + ML Inference</div>
+            <div class="node-tag">NPU 12 TOPS</div>
+          </div>
+
+          <div class="node c-blue node-sm"
+               data-info="Real-time core: Cortex-M33&#10;RTOS: QNX / FreeRTOS&#10;Safety critical tasks">
+            <div class="node-icon">⏱️</div>
+            <div class="node-title">RTOS Core</div>
+            <div class="node-sub">Cortex-M33</div>
+            <div class="node-tag">QNX / ISO26262</div>
+          </div>
+
+          <div class="node c-cyan node-sm"
+               data-info="LPDDR5 8GB + eMMC 64GB&#10;UFS 3.1 for OS storage&#10;Secure enclave for keys">
+            <div class="node-icon">💾</div>
+            <div class="node-title">Memory / Storage</div>
+            <div class="node-sub">LPDDR5 + UFS 3.1</div>
+            <div class="node-tag">8GB / 64GB</div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="hline"><div class="hline-lbl">PCIe/USB</div><div class="hline-glyph bi"></div></div>
+
+      <!-- Modem -->
+      <div class="node c-green node-sm"
+           data-info="Cellular: 4G LTE / 5G NR&#10;Protocol stack: 3GPP Rel.16&#10;eSIM / V2X capable">
+        <div class="node-icon">📶</div>
+        <div class="node-title">Cellular Modem</div>
+        <div class="node-sub">4G LTE / 5G NR</div>
+        <div class="node-tag">3GPP Rel.16</div>
+      </div>
+
+    </div>
+
+    <!-- Vertical arrows T2→T3 -->
+    <div style="display:flex; justify-content:center; gap:40px; padding:8px 0 4px; font-family:var(--font-mono); font-size:8px; color:var(--text-dim);">
+      <div style="display:flex;flex-direction:column;align-items:center;">
+        <span>HAL / Binder IPC</span>
+        <span style="font-size:20px;color:#00d4ffaa;">↓</span>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;">
+        <span>Audio HAL (ALSA)</span>
+        <span style="font-size:20px;color:#a855f7aa;">↓</span>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;">
+        <span>Display HAL (HIDL)</span>
+        <span style="font-size:20px;color:#00ffccaa;">↓</span>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;">
+        <span>GNSS HAL / DR</span>
+        <span style="font-size:20px;color:#ffb800aa;">↓</span>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         TIER 3 — MIDDLEWARE / SERVICE LAYER
+    ════════════════════════════════════════════════════════════════ -->
+    <div class="section-sep">
+      <div class="section-sep-line"></div>
+      <div class="section-sep-label">[ TIER 3 — MIDDLEWARE & SERVICE LAYER ]</div>
+      <div class="section-sep-line"></div>
+    </div>
+
+    <div class="row" style="gap:10px; flex-wrap:nowrap; align-items:flex-start;">
+
+      <!-- Media Service -->
+      <div class="cluster cl-blue" style="min-width:200px;">
+        <div class="cluster-label">MEDIA SERVICE</div>
+        <div class="cluster-row" style="flex-direction:column; gap:6px;">
+          <div class="node c-blue"
+               data-info="Codec: H.264/H.265/AV1&#10;Container: MP4/MKV/HLS&#10;DRM: Widevine L1/L3">
+            <div class="node-icon">🎬</div>
+            <div class="node-title">Media Player</div>
+            <div class="node-sub">ExoPlayer / MediaSession</div>
+            <div class="node-tag">AAOS MediaBrowser</div>
+          </div>
+          <div class="node c-blue node-sm"
+               data-info="Source: AM/FM/DAB+/XM&#10;Interface: I²C tuner chip&#10;RDS data parsing">
+            <div class="node-icon">📻</div>
+            <div class="node-title">Tuner Service</div>
+            <div class="node-sub">AM/FM/DAB+</div>
+            <div class="node-tag">RadioManager API</div>
+          </div>
+          <div class="node c-purple node-sm"
+               data-info="Streaming: Spotify / Apple Music&#10;Protocol: HTTPS / WebSocket&#10;Auth: OAuth 2.0">
+            <div class="node-icon">☁️</div>
+            <div class="node-title">Cloud Streaming</div>
+            <div class="node-sub">Spotify / TIDAL</div>
+            <div class="node-tag">REST / WebSocket</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hline" style="margin-top:50px;"><div class="hline-lbl">IPC</div><div class="hline-glyph bi"></div></div>
+
+      <!-- Navigation Service -->
+      <div class="cluster cl-amber" style="min-width:210px;">
+        <div class="cluster-label">NAVIGATION SERVICE</div>
+        <div class="cluster-row" style="flex-direction:column; gap:6px;">
+          <div class="node c-amber"
+               data-info="Engine: HERE SDK / MapBox&#10;Routing: Dijkstra + A*&#10;Map tiles: Vector + Raster">
+            <div class="node-icon">🗺️</div>
+            <div class="node-title">Map Engine</div>
+            <div class="node-sub">HERE / MapBox SDK</div>
+            <div class="node-tag">Vector Tiles v3</div>
+          </div>
+          <div class="node c-amber node-sm"
+               data-info="Algorithm: Turn-by-turn&#10;Traffic: TomTom SOTI&#10;EV routing aware">
+            <div class="node-icon">🔀</div>
+            <div class="node-title">Route Planner</div>
+            <div class="node-sub">Turn-by-Turn + EV</div>
+            <div class="node-tag">AAOS CarNavManager</div>
+          </div>
+          <div class="node c-orange node-sm"
+               data-info="Source: GNSS + IMU + VSS&#10;Kalman filter fusion&#10;Accuracy: &lt;1m urban">
+            <div class="node-icon">🧭</div>
+            <div class="node-title">Position Fusion</div>
+            <div class="node-sub">GNSS + IMU Dead-Reckoning</div>
+            <div class="node-tag">Kalman Filter</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hline" style="margin-top:50px;"><div class="hline-lbl">IPC</div><div class="hline-glyph bi"></div></div>
+
+      <!-- Connectivity Service -->
+      <div class="cluster cl-green" style="min-width:210px;">
+        <div class="cluster-label">CONNECTIVITY SERVICE</div>
+        <div class="cluster-row" style="flex-direction:column; gap:6px;">
+          <div class="node c-green"
+               data-info="Profiles: A2DP, HFP, PBAP, MAP&#10;Version: BT 5.3&#10;Codec: AAC / aptX Adaptive">
+            <div class="node-icon">🔵</div>
+            <div class="node-title">Bluetooth Stack</div>
+            <div class="node-sub">BT 5.3 — A2DP/HFP/PBAP</div>
+            <div class="node-tag">BlueZ / BtStack</div>
+          </div>
+          <div class="node c-cyan node-sm"
+               data-info="Std: 802.11ax (Wi-Fi 6)&#10;Band: 2.4 + 5 + 6 GHz&#10;WPA3 security">
+            <div class="node-icon">📶</div>
+            <div class="node-title">Wi-Fi 6 Manager</div>
+            <div class="node-sub">802.11ax Dual/Tri-Band</div>
+            <div class="node-tag">WPA3 / WifiManager</div>
+          </div>
+          <div class="node c-green node-sm"
+               data-info="Standard: NFC Forum T4T&#10;Use: Key sharing, payment&#10;Interface: I²C to NFC IC">
+            <div class="node-icon">💳</div>
+            <div class="node-title">NFC Service</div>
+            <div class="node-sub">Digital Key / UWB</div>
+            <div class="node-tag">ISO 18000-3</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hline" style="margin-top:50px;"><div class="hline-lbl">IPC</div><div class="hline-glyph bi"></div></div>
+
+      <!-- Projection Service -->
+      <div class="cluster cl-purple" style="min-width:230px;">
+        <div class="cluster-label">PROJECTION SERVICE</div>
+        <div class="cluster-row" style="flex-direction:column; gap:6px;">
+          <div class="node c-purple"
+               data-info="Protocol: AOAv2 / Wi-Fi Direct&#10;Transport: USB 3.0 / Wi-Fi&#10;OS: Android 9+">
+            <div class="node-icon">🤖</div>
+            <div class="node-title">Android Auto</div>
+            <div class="node-sub">Wired + Wireless</div>
+            <div class="node-tag">AOAv2 / Wi-Fi Direct</div>
+          </div>
+          <div class="node c-purple node-sm"
+               data-info="Protocol: iAP2 over USB / BLE&#10;Transport: USB 2.0 / Wi-Fi&#10;iOS 7.1+ compatible">
+            <div class="node-icon">🍎</div>
+            <div class="node-title">Apple CarPlay</div>
+            <div class="node-sub">Wired + Wireless</div>
+            <div class="node-tag">iAP2 / MFi</div>
+          </div>
+          <div class="node c-cyan node-sm"
+               data-info="Protocol: USB4 / Miracast&#10;Mirroring: Full screen&#10;Latency: &lt;50ms">
+            <div class="node-icon">🪞</div>
+            <div class="node-title">Screen Mirror</div>
+            <div class="node-sub">Miracast / USB4</div>
+            <div class="node-tag">WFD / Wi-Di</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hline" style="margin-top:50px;"><div class="hline-lbl">IPC</div><div class="hline-glyph bi"></div></div>
+
+      <!-- Voice & AI -->
+      <div class="cluster cl-cyan" style="min-width:190px;">
+        <div class="cluster-label">VOICE & AI SERVICE</div>
+        <div class="cluster-row" style="flex-direction:column; gap:6px;">
+          <div class="node c-cyan"
+               data-info="Wake word: 'Hey Car'&#10;On-device: Whisper / SNPE&#10;Cloud: Google / Azure STT">
+            <div class="node-icon">🎙️</div>
+            <div class="node-title">Voice Assistant</div>
+            <div class="node-sub">ASR + NLU + TTS</div>
+            <div class="node-tag">SNPE / TFLite</div>
+          </div>
+          <div class="node c-green node-sm"
+               data-info="OTA: SOTA / FOTA&#10;Protocol: HTTPS / CoAP&#10;Rollback: A/B partition">
+            <div class="node-icon">🔄</div>
+            <div class="node-title">OTA Manager</div>
+            <div class="node-sub">SOTA / FOTA</div>
+            <div class="node-tag">UNECE R156</div>
+          </div>
+          <div class="node c-white node-sm"
+               data-info="HSM: Secure key storage&#10;TrustZone: ARM TZ&#10;Cert: ISO/SAE 21434">
+            <div class="node-icon">🔒</div>
+            <div class="node-title">Security (HSM)</div>
+            <div class="node-sub">TrustZone / TEE</div>
+            <div class="node-tag">ISO/SAE 21434</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Vertical arrows T3→T4 -->
+    <div style="display:flex; justify-content:center; gap:60px; padding:10px 0 4px; font-family:var(--font-mono); font-size:8px; color:var(--text-dim);">
+      <div style="display:flex;flex-direction:column;align-items:center;">
+        <span>Audio HAL → I²S/TDM</span>
+        <span style="font-size:20px;color:#a855f7aa;">↓</span>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;">
+        <span>Display HAL → MIPI DSI</span>
+        <span style="font-size:20px;color:#00ffccaa;">↓</span>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;">
+        <span>CarService / Vehicle HAL</span>
+        <span style="font-size:20px;color:#ff4060aa;">↓</span>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         TIER 4 — OUTPUT / PERIPHERALS
+    ════════════════════════════════════════════════════════════════ -->
+    <div class="section-sep">
+      <div class="section-sep-line"></div>
+      <div class="section-sep-label">[ TIER 4 — OUTPUT & PERIPHERAL LAYER ]</div>
+      <div class="section-sep-line"></div>
+    </div>
+
+    <div class="row" style="gap:10px; flex-wrap:nowrap; align-items:flex-start;">
+
+      <!-- Display subsystem -->
+      <div class="cluster cl-cyan" style="min-width:280px;">
+        <div class="cluster-label">DISPLAY SUBSYSTEM</div>
+        <div class="cluster-row" style="gap:8px; justify-content:center;">
+          <div class="node c-cyan node-sm"
+               data-info="Size: 12–15.6 inch&#10;Interface: MIPI DSI 4-lane&#10;Touch: PCT multi-touch 10pt&#10;Resolution: 1920×720 / 2K">
+            <div class="node-icon">🖥️</div>
+            <div class="node-title">Centre Display</div>
+            <div class="node-sub">MIPI DSI · PCT Touch</div>
+            <div class="node-tag">1920×720</div>
+          </div>
+          <div class="node c-cyan node-sm"
+               data-info="Interface: LVDS / MIPI DSI&#10;Content: Speed, Nav TBT&#10;Resolution: 1280×480">
+            <div class="node-icon">🎚️</div>
+            <div class="node-title">Cluster Display</div>
+            <div class="node-sub">Digital Instrument</div>
+            <div class="node-tag">LVDS</div>
+          </div>
+          <div class="node c-white node-sm"
+               data-info="Type: Windshield projection&#10;Interface: LVDS&#10;AR overlay: ADAS alerts">
+            <div class="node-icon">🪟</div>
+            <div class="node-title">HUD</div>
+            <div class="node-sub">AR Head-Up Display</div>
+            <div class="node-tag">LVDS / DLP</div>
+          </div>
+          <div class="node c-blue node-sm"
+               data-info="Screens: Rear headrest&#10;Interface: HDMI / AV&#10;Content: Media / Maps">
+            <div class="node-icon">🎥</div>
+            <div class="node-title">Rear Screens</div>
+            <div class="node-sub">Passenger Displays</div>
+            <div class="node-tag">HDMI 2.0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hline" style="margin-top:60px;"><div class="hline-lbl">I²S/TDM</div><div class="hline-glyph bi"></div></div>
+
+      <!-- Audio subsystem -->
+      <div class="cluster cl-purple" style="min-width:220px;">
+        <div class="cluster-label">AUDIO SUBSYSTEM</div>
+        <div class="cluster-row" style="gap:8px; justify-content:center;">
+          <div class="node c-purple node-sm"
+               data-info="Interface: I²S / TDM&#10;Processing: EQ, ANC, surround&#10;Chip: Harman DSP / TI TAS">
+            <div class="node-icon">🎛️</div>
+            <div class="node-title">Audio DSP</div>
+            <div class="node-sub">EQ · ANC · Surround</div>
+            <div class="node-tag">I²S 32-bit/48kHz</div>
+          </div>
+          <div class="node c-purple node-sm"
+               data-info="Amplifier: Class D&#10;Channels: 4–24 ch&#10;Brands: Bose / Meridian">
+            <div class="node-icon">📢</div>
+            <div class="node-title">Power Amp</div>
+            <div class="node-sub">Class-D Multi-channel</div>
+            <div class="node-tag">4–24 CH</div>
+          </div>
+          <div class="node c-cyan node-sm"
+               data-info="Array: 4–8 mics&#10;Processing: Beamforming&#10;Noise cancel: AEC">
+            <div class="node-icon">🎤</div>
+            <div class="node-title">Mic Array</div>
+            <div class="node-sub">Beamforming · AEC</div>
+            <div class="node-tag">PDM / I²S</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hline" style="margin-top:60px;"><div class="hline-lbl">USB-C/Wire</div><div class="hline-glyph bi"></div></div>
+
+      <!-- Phone projection output -->
+      <div class="cluster cl-purple" style="min-width:190px;">
+        <div class="cluster-label">PHONE PROJECTION I/O</div>
+        <div class="cluster-row" style="flex-direction:column; gap:6px;">
+          <div class="node c-purple node-sm"
+               data-info="Standard: USB 2.0 / 3.0&#10;Power delivery: 5V/1.5A&#10;MFi certified ports">
+            <div class="node-icon">🔌</div>
+            <div class="node-title">USB-A / USB-C Port</div>
+            <div class="node-sub">Charge + Data</div>
+            <div class="node-tag">USB 3.0 / PD</div>
+          </div>
+          <div class="node c-green node-sm"
+               data-info="Wi-Fi Direct peer link&#10;Frequency: 5 GHz&#10;Latency: &lt;30ms wireless">
+            <div class="node-icon">📡</div>
+            <div class="node-title">Wireless Projection</div>
+            <div class="node-sub">AA Wireless / Wireless CP</div>
+            <div class="node-tag">Wi-Fi Direct P2P</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hline" style="margin-top:60px;"><div class="hline-lbl">SPI/I²C</div><div class="hline-glyph bi"></div></div>
+
+      <!-- HMI input -->
+      <div class="cluster cl-red" style="min-width:200px;">
+        <div class="cluster-label">HMI INPUT</div>
+        <div class="cluster-row" style="gap:8px; flex-direction:column;">
+          <div class="node c-red node-sm"
+               data-info="Gesture: IR / ToF sensor&#10;Input: Swipe, pinch, zoom&#10;Interface: USB / SPI">
+            <div class="node-icon">🤚</div>
+            <div class="node-title">Touch / Gesture</div>
+            <div class="node-sub">PCT · IR · ToF</div>
+            <div class="node-tag">SPI / USB-HID</div>
+          </div>
+          <div class="node c-orange node-sm"
+               data-info="Type: Rotary encoder + push&#10;Haptic: LRA actuator&#10;Interface: SPI / I²C">
+            <div class="node-icon">🎮</div>
+            <div class="node-title">Rotary / Haptic</div>
+            <div class="node-sub">Encoder + LRA Feedback</div>
+            <div class="node-tag">SPI / Haptic</div>
+          </div>
+          <div class="node c-red node-sm"
+               data-info="Location: Steering wheel&#10;Protocol: LIN / CAN&#10;Functions: Media, Call, Nav">
+            <div class="node-icon">🎯</div>
+            <div class="node-title">SWC Buttons</div>
+            <div class="node-sub">Steering Wheel Controls</div>
+            <div class="node-tag">LIN Bus</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hline" style="margin-top:60px;"><div class="hline-lbl">PCIe / USB</div><div class="hline-glyph bi"></div></div>
+
+      <!-- Cloud & V2X -->
+      <div class="cluster cl-green" style="min-width:200px;">
+        <div class="cluster-label">CLOUD & V2X</div>
+        <div class="cluster-row" style="flex-direction:column; gap:6px;">
+          <div class="node c-green node-sm"
+               data-info="Protocol: HTTPS / MQTT&#10;Services: Traffic, POI, Music&#10;TLS 1.3 encrypted">
+            <div class="node-icon">🌍</div>
+            <div class="node-title">Cloud Backend</div>
+            <div class="node-sub">TMS · POI · OTA</div>
+            <div class="node-tag">HTTPS / MQTT TLS</div>
+          </div>
+          <div class="node c-amber node-sm"
+               data-info="Standard: IEEE 802.11p / C-V2X&#10;Range: 300–1000m&#10;Use: Traffic, hazard alerts">
+            <div class="node-icon">🚦</div>
+            <div class="node-title">V2X Module</div>
+            <div class="node-sub">V2V · V2I · V2N</div>
+            <div class="node-tag">C-V2X / DSRC</div>
+          </div>
+          <div class="node c-white node-sm"
+               data-info="Logging: J1979 / ISO 22900&#10;Tool: ETAS / CANalyzer&#10;Interface: OBD-II port">
+            <div class="node-icon">🔬</div>
+            <div class="node-title">Diagnostics</div>
+            <div class="node-sub">UDS · DoIP · OBD-II</div>
+            <div class="node-tag">ISO 14229 UDS</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         LEGEND
+    ════════════════════════════════════════════════════════════════ -->
+    <div class="legend">
+      <div style="font-family:var(--font-mono);font-size:9px;color:var(--text-dim);letter-spacing:2px;text-transform:uppercase;margin-right:10px;">Legend:</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ff406022;border-color:#ff4060;"></div>Vehicle / Physical Bus</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ffb80022;border-color:#ffb800;"></div>Sensors / Location</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#00d4ff22;border-color:#00d4ff;"></div>SoC / Compute</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#a855f722;border-color:#a855f7;"></div>Projection / GPU</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#22ff8822;border-color:#22ff88;"></div>Connectivity / Cloud</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#00ffcc22;border-color:#00ffcc;"></div>Display / UI</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ff773322;border-color:#ff7733;"></div>Bridge / MCU</div>
+      <div class="legend-item" style="margin-left:16px;">
+        <span style="font-family:var(--font-mono);font-size:9px;color:var(--text-dim);">↔ = Bidirectional &nbsp;→ = Unidirectional &nbsp;↓ = Tier handoff</span>
+      </div>
+      <div class="legend-item" style="font-family:var(--font-mono);font-size:9px;color:var(--text-dim);">Hover nodes for interface details</div>
+    </div>
+
+  </div><!-- /diagram -->
+
+</div><!-- /page -->
+
+<script>
+async function downloadImage() {
+  const btn = document.querySelector('.download-btn');
+  btn.textContent = '⏳ Capturing...';
+  btn.disabled = true;
+
+  try {
+    const canvas = await html2canvas(document.querySelector("#diagram"), {
+      scale: 2,
+      backgroundColor: '#060c1a',
+      useCORS: true,
+      logging: false
+    });
+
+    const link = document.createElement('a');
+    link.download = 'IVI-System-Architecture.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  } catch(e) {
+    console.error(e);
+  }
+
+  btn.textContent = '⬇ Export Diagram';
+  btn.disabled = false;
+}
+</script>
+</body>
+</html>
